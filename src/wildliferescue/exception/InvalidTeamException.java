@@ -1,5 +1,8 @@
 package wildliferescue.exception;
 
-public class InvalidTeamException {
+public class InvalidTeamException extends RescueSystemException {
+    public InvalidTeamException(String message) {
+        super(message);
+    }
     
 }

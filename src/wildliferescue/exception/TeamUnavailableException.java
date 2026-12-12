@@ -1,5 +1,9 @@
 package wildliferescue.exception;
 
-public class TeamUnavailableException {
+public class TeamUnavailableException extends RescueSystemException {
+
+    public TeamUnavailableException(String message) {
+        super(message);
+    }
     
 }

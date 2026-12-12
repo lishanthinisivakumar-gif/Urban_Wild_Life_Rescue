@@ -1,5 +1,8 @@
 package wildliferescue.exception;
 
-public class InvalidPriorityException {
-    
+public class InvalidPriorityException extends RescueSystemException {
+
+    public InvalidPriorityException(String message) {
+        super(message);
+    }
 }
