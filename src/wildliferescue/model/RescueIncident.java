@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class RescueIncident implements CsvRecord {
-    private final String incidentId;
+    private String incidentId;
     private final String location;
     private final boolean immediateDanger;
     private final LocalDateTime reportedTime;
@@ -59,6 +59,10 @@ public class RescueIncident implements CsvRecord {
 
     public String getIncidentId() {
         return incidentId;
+    }
+
+    public void setIncidentId(String incidentId) {
+        this.incidentId = incidentId;
     }
 
     public Animal getAnimal() {
