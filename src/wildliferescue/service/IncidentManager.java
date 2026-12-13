@@ -2,6 +2,7 @@ package wildliferescue.service;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import wildliferescue.exception.*;
@@ -11,10 +12,15 @@ import wildliferescue.model.RescueIncident;
 public class IncidentManager {
     private final List<RescueIncident> incidents = new ArrayList<>();
     private final AtomicInteger idCounter = new AtomicInteger(1);
+    private final PriorityCalculator priorityCalculator;
+
+    public IncidentManager(PriorityCalculator priorityCalculator) {
+        this.priorityCalculator = priorityCalculator;
+    }
 
     /**
      * Use case: Report Incident.
-     * Validates the details, generates an ID if needed, stores the incident.
+     * Validates the details, generates an ID if needed, assesses priority, stores the incident.
      * @return the incident ID
      */
     public synchronized String reportIncident(RescueIncident incident)
@@ -23,6 +29,7 @@ public class IncidentManager {
         if (incident.getIncidentId() == null || incident.getIncidentId().isBlank()) {
             incident.setIncidentId(generateIncidentId());
         }
+        priorityCalculator.assignPriority(incident);
         incidents.add(incident);
         return incident.getIncidentId();
     }
@@ -66,6 +73,15 @@ public class IncidentManager {
         return id;
     }
 
+    /** Use case: Assess Incident Priority (recalculates for an existing incident). */
+    public void assessIncidentPriority(String incidentId) throws RescueSystemException {
+        RescueIncident incident = findIncidentById(incidentId);
+        if (incident == null) {
+            throw new IncidentNotFoundException("No incident with ID " + incidentId);
+        }
+        priorityCalculator.assignPriority(incident);
+    }
+
     /** @return the incident, or null if there is no incident with that ID */
     public RescueIncident findIncidentById(String incidentId) {
         for (RescueIncident incident : incidents) {
@@ -78,5 +94,16 @@ public class IncidentManager {
 
     public List<RescueIncident> getIncidents() {
         return Collections.unmodifiableList(incidents);
+    }
+
+    /** Critical first, then higher score first, then oldest report first. */
+    public List<RescueIncident> getIncidentsByPriority() {
+        List<RescueIncident> sorted = new ArrayList<>(incidents);
+        sorted.sort(Comparator
+                .comparing(RescueIncident::getPriorityLevel,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(Comparator.comparingInt(RescueIncident::getPriorityScore).reversed())
+                .thenComparing(RescueIncident::getReportedTime));
+        return sorted;
     }
 }
