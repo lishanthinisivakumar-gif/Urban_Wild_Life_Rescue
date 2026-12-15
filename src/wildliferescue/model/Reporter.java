@@ -1,6 +1,5 @@
 package wildliferescue.model;
 
-/** Abstract parent of everyone who can report an incident. */
 public abstract class Reporter {
     private final String name;
     private final String contactNumber;
@@ -18,6 +17,5 @@ public abstract class Reporter {
         return contactNumber;
     }
 
-    /** Each subclass says what kind of reporter it is. */
     public abstract String getReporterType();
 }

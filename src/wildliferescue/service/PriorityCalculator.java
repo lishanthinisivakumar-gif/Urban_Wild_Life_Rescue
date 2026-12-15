@@ -5,10 +5,6 @@ import wildliferescue.model.AnimalCondition;
 import wildliferescue.model.PriorityLevel;
 import wildliferescue.model.RescueIncident;
 
-/**
- * Calculates a priority score and level for an incident (brief, section 3).
- * Score = condition points + immediate danger points + number of animals + location risk.
- */
 public class PriorityCalculator {
     private static final int DANGER_POINTS = 30;
     private static final int POINTS_PER_ANIMAL = 4;
@@ -53,7 +49,6 @@ public class PriorityCalculator {
         return PriorityLevel.LOW;
     }
 
-    /** Calculates the score and level, then stores them on the incident. */
     public void assignPriority(RescueIncident incident) throws InvalidPriorityException {
         int score = calculateScore(incident);
         incident.setPriority(score, categorise(score));

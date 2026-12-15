@@ -14,10 +14,10 @@ public class RescueIncident implements CsvRecord {
     private PriorityLevel priorityLevel;
     private IncidentStatus status;
 
-    private final Animal animal;                       // composition
-    private final Reporter reporter;                   // association
-    private final List<Equipment> requiredEquipment;   // association
-    private RescueTeam assignedTeam;                   // association (0..1)
+    private final Animal animal;                       
+    private final Reporter reporter;
+    private final List<Equipment> requiredEquipment;
+    private RescueTeam assignedTeam;
 
     public RescueIncident(String incidentId, Animal animal, String location,
                           boolean immediateDanger, Reporter reporter,

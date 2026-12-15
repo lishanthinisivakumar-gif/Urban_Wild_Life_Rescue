@@ -6,7 +6,6 @@ import wildliferescue.exception.MissingLocationException;
 import wildliferescue.model.AnimalCondition;
 import wildliferescue.model.AnimalType;
 
-/** Checks and converts raw text input (for example typed by a user). */
 public final class InputValidator {
 
     private InputValidator() {

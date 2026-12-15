@@ -23,7 +23,6 @@ public class Animal {
         return numberOfAnimals;
     }
 
-    /** True if an animal type has been set. More checks are added on Day 2. */
     public boolean isValidType() {
         return animalType != null;
     }

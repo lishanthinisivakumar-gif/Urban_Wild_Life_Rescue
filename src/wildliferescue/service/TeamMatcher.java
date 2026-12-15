@@ -7,7 +7,6 @@ import wildliferescue.model.Equipment;
 import wildliferescue.model.RescueIncident;
 import wildliferescue.model.RescueTeam;
 
-/** Finds suitable teams for an incident (brief, section 4). */
 public class TeamMatcher {
 
     /** @return suitable teams, best first (lowest workload first). */
@@ -21,7 +20,6 @@ public class TeamMatcher {
         return rankTeams(matches);
     }
 
-    /** A team is suitable if it is available, handles the animal type and has the equipment. */
     public boolean isSuitable(RescueIncident incident, RescueTeam team) {
         if (incident.getAnimal() == null || !team.isAvailable()) {
             return false;
@@ -37,7 +35,6 @@ public class TeamMatcher {
         return true;
     }
 
-    /** Orders teams by current workload (lowest first), then by team ID. */
     public List<RescueTeam> rankTeams(List<RescueTeam> candidates) {
         List<RescueTeam> ranked = new ArrayList<>(candidates);
         ranked.sort(Comparator.comparingInt(RescueTeam::getCurrentWorkload)

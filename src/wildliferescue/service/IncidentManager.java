@@ -6,17 +6,23 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import wildliferescue.exception.*;
-import wildliferescue.model.RescueIncident;
+import wildliferescue.model.*;
 
-/** Central class that manages incidents. */
 public class IncidentManager {
     private final List<RescueIncident> incidents = new ArrayList<>();
+    private final List<RescueTeam> teams = new ArrayList<>();
     private final AtomicInteger idCounter = new AtomicInteger(1);
     private final PriorityCalculator priorityCalculator;
+    private final TeamMatcher teamMatcher;
 
-    public IncidentManager(PriorityCalculator priorityCalculator) {
+    public IncidentManager(PriorityCalculator priorityCalculator, TeamMatcher teamMatcher) {
         this.priorityCalculator = priorityCalculator;
+        this.teamMatcher = teamMatcher;
     }
+
+    // ------------------------------------------------------------------
+    // Incidents
+    // ------------------------------------------------------------------
 
     /**
      * Use case: Report Incident.
@@ -34,7 +40,6 @@ public class IncidentManager {
         return incident.getIncidentId();
     }
 
-    /** Use case: Validate Incident Details. */
     public void validateIncident(RescueIncident incident)
             throws InvalidAnimalTypeException, MissingLocationException,
                    InvalidIncidentException, DuplicateIncidentException {
@@ -64,7 +69,6 @@ public class IncidentManager {
         }
     }
 
-    /** Generates a unique ID such as INC-001. */
     public String generateIncidentId() {
         String id;
         do {
@@ -73,7 +77,6 @@ public class IncidentManager {
         return id;
     }
 
-    /** Use case: Assess Incident Priority (recalculates for an existing incident). */
     public void assessIncidentPriority(String incidentId) throws RescueSystemException {
         RescueIncident incident = findIncidentById(incidentId);
         if (incident == null) {
@@ -96,7 +99,6 @@ public class IncidentManager {
         return Collections.unmodifiableList(incidents);
     }
 
-    /** Critical first, then higher score first, then oldest report first. */
     public List<RescueIncident> getIncidentsByPriority() {
         List<RescueIncident> sorted = new ArrayList<>(incidents);
         sorted.sort(Comparator
@@ -105,5 +107,69 @@ public class IncidentManager {
                 .thenComparing(Comparator.comparingInt(RescueIncident::getPriorityScore).reversed())
                 .thenComparing(RescueIncident::getReportedTime));
         return sorted;
+    }
+
+    // ------------------------------------------------------------------
+    // Rescue teams
+    // ------------------------------------------------------------------
+
+    public synchronized void registerTeam(RescueTeam team) throws InvalidTeamException {
+        validateTeam(team);
+        teams.add(team);
+    }
+
+    public void validateTeam(RescueTeam team) throws InvalidTeamException {
+        if (team == null) {
+            throw new InvalidTeamException("Team details are missing.");
+        }
+        if (team.getTeamId() == null || team.getTeamId().isBlank()) {
+            throw new InvalidTeamException("Team ID is required.");
+        }
+        if (team.getMembers().isEmpty()) {
+            throw new InvalidTeamException("A team needs at least one member.");
+        }
+        if (team.getAnimalCategories().isEmpty()) {
+            throw new InvalidTeamException("A team must handle at least one animal category.");
+        }
+        if (team.getStatus() == null) {
+            throw new InvalidTeamException("Team status is required.");
+        }
+        if (team.getMaxSimultaneousIncidents() <= 0) {
+            throw new InvalidTeamException("Maximum simultaneous incidents must be greater than 0.");
+        }
+        if (findTeamById(team.getTeamId()) != null) {
+            throw new InvalidTeamException("Team ID already exists: " + team.getTeamId());
+        }
+    }
+
+    /** @return the team, or null if there is no team with that ID */
+    public RescueTeam findTeamById(String teamId) {
+        for (RescueTeam team : teams) {
+            if (team.getTeamId().equalsIgnoreCase(teamId)) {
+                return team;
+            }
+        }
+        return null;
+    }
+
+    public List<RescueTeam> getTeams() {
+        return Collections.unmodifiableList(teams);
+    }
+
+    public synchronized List<RescueTeam> searchAvailableTeams(String incidentId)
+            throws RescueSystemException {
+        RescueIncident incident = findIncidentById(incidentId);
+        if (incident == null) {
+            throw new IncidentNotFoundException("No incident with ID " + incidentId);
+        }
+        List<RescueTeam> suitable = teamMatcher.findSuitableTeams(incident, teams);
+        if (suitable.isEmpty()) {
+            markPending(incident);
+        }
+        return suitable;
+    }
+
+    public void markPending(RescueIncident incident) {
+        incident.updateStatus(IncidentStatus.PENDING_ASSIGNMENT);
     }
 }
