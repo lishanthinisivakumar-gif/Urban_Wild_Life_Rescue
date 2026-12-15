@@ -62,6 +62,9 @@ public class RescueTeam implements CsvRecord {
         incident.updateStatus(newStatus);
         if (newStatus == IncidentStatus.COMPLETED) {
             decreaseWorkload();
+            if (status == TeamStatus.ASSIGNED && hasCapacity()) {
+                status = TeamStatus.AVAILABLE;
+            }
         }
     }
 
