@@ -11,50 +11,68 @@ public class Main {
 
     public static void main(String[] args) {
         IncidentManager manager = new IncidentManager(new PriorityCalculator(), new TeamMatcher());
-        Reporter reporter = new PublicReporter("Alex Perera", "0771234567");
+        RescueCoordinator coordinator = new RescueCoordinator("C-01", "Maya", manager);
+        Reporter reporter = new StaffReporter("Sam Silva", "0719876543", "S-100");
         Equipment ladder = new Equipment("Ladder", "Rooftop access");
         Equipment net = new Equipment("Net", "Capture net");
 
-        System.out.println("--- Registering teams ---");
-        register(manager, new RescueTeam("T-01", List.of("Asha", "Ravi"),
+        // Teams (T-02 can only take one incident at a time)
+        RescueTeam t1 = new RescueTeam("T-01", List.of("Asha", "Ravi"),
                 List.of(AnimalType.BIRD), List.of("climbing"), List.of(ladder),
-                TeamStatus.AVAILABLE, 2));
-        register(manager, new RescueTeam("T-02", List.of("Nimal"),
-                List.of(AnimalType.MAMMAL, AnimalType.REPTILE), List.of("capture"), List.of(),
-                TeamStatus.AVAILABLE, 1));
-        register(manager, new RescueTeam("T-01", List.of("Kamal"),
+                TeamStatus.AVAILABLE, 2);
+        RescueTeam t2 = new RescueTeam("T-02", List.of("Nimal"),
+                List.of(AnimalType.MAMMAL), List.of("capture"), List.of(),
+                TeamStatus.AVAILABLE, 1);
+        RescueTeam t3 = new RescueTeam("T-03", List.of("Kamal"),
                 List.of(AnimalType.BIRD), List.of(), List.of(),
-                TeamStatus.AVAILABLE, 1));                       // duplicate ID
-        register(manager, new RescueTeam("T-03", List.of(),
-                List.of(AnimalType.BIRD), List.of(), List.of(),
-                TeamStatus.AVAILABLE, 1));                       // no members
-
-        System.out.println("--- Reporting incidents ---");
-        String birdId = report(manager, AnimalType.BIRD, AnimalCondition.INJURED, 2,
-                "12 Main Street", true, reporter, List.of(ladder));
-        String reptileId = report(manager, AnimalType.REPTILE, AnimalCondition.TRAPPED, 1,
-                "Garden Lane", false, reporter, List.of());
-        String needsNetId = report(manager, AnimalType.BIRD, AnimalCondition.TRAPPED, 1,
-                "Park Avenue", false, reporter, List.of(net));   // nobody has a net
-
-        System.out.println("--- Searching for teams ---");
-        search(manager, birdId);
-        search(manager, reptileId);
-        search(manager, needsNetId);
-        search(manager, "INC-999");
-
-        System.out.println("--- Status after searching ---");
-        for (RescueIncident i : manager.getIncidents()) {
-            System.out.println(i);
+                TeamStatus.UNAVAILABLE, 1);
+        for (RescueTeam t : List.of(t1, t2, t3)) {
+            try {
+                coordinator.registerTeam(t);
+            } catch (RescueSystemException e) {
+                System.out.println("Team rejected: " + e.getMessage());
+            }
         }
-    }
 
-    private static void register(IncidentManager manager, RescueTeam team) {
+        // Incidents
+        String bird = report(manager, AnimalType.BIRD, AnimalCondition.INJURED, 2,
+                "12 Main Street", true, reporter, List.of(ladder));
+        String mammal1 = report(manager, AnimalType.MAMMAL, AnimalCondition.TRAPPED, 1,
+                "Garden Lane", false, reporter, List.of());
+        String mammal2 = report(manager, AnimalType.MAMMAL, AnimalCondition.INJURED, 1,
+                "Highway 5", false, reporter, List.of());
+        String needsNet = report(manager, AnimalType.BIRD, AnimalCondition.TRAPPED, 1,
+                "Park Avenue", false, reporter, List.of(net));
+
+        System.out.println("--- Assigning teams ---");
+        assign(coordinator, bird, "T-01");        // OK
+        assign(coordinator, mammal1, "T-02");     // OK (T-02 is now full)
+        assign(coordinator, mammal2, "T-02");     // team not available
+        assign(coordinator, bird, "T-02");        // already assigned
+        assign(coordinator, needsNet, "T-01");    // missing equipment (net)
+        assign(coordinator, needsNet, "T-03");    // team unavailable
+        assign(coordinator, "INC-999", "T-01");   // incident not found
+        assign(coordinator, mammal2, "T-99");     // team not found
+
+        System.out.println("--- Pending assignment ---");
         try {
-            manager.registerTeam(team);
-            System.out.println("Registered: " + team);
+            List<RescueTeam> found = coordinator.searchTeams(mammal2);
+            System.out.println(mammal2 + " suitable teams: " + found.size());
         } catch (RescueSystemException e) {
-            System.out.println("Rejected team: " + e.getMessage());
+            System.out.println("Search failed: " + e.getMessage());
+        }
+        System.out.println("Pending incidents: " + manager.getPendingIncidents());
+
+        System.out.println("--- Updating status ---");
+        update(manager, mammal2, IncidentStatus.COMPLETED);        // no team assigned
+        update(manager, mammal1, IncidentStatus.IN_PROGRESS);
+        update(manager, mammal1, IncidentStatus.COMPLETED);
+        System.out.println(t2);                                    // back to AVAILABLE, workload 0/1
+        System.out.println("Completed incidents: " + manager.getCompletedIncidents());
+
+        System.out.println("--- Handled by coordinator " + coordinator.getName() + " ---");
+        for (RescueIncident i : coordinator.getHandledIncidents()) {
+            System.out.println(i);
         }
     }
 
@@ -62,23 +80,29 @@ public class Main {
                                  AnimalCondition condition, int count, String location,
                                  boolean danger, Reporter reporter, List<Equipment> equipment) {
         try {
-            RescueIncident incident = new RescueIncident(null,
-                    new Animal(type, condition, count), location, danger, reporter, equipment);
-            String id = manager.reportIncident(incident);
-            System.out.println("Reported OK: " + id);
-            return id;
+            return manager.reportIncident(new RescueIncident(null,
+                    new Animal(type, condition, count), location, danger, reporter, equipment));
         } catch (RescueSystemException e) {
-            System.out.println("Rejected incident: " + e.getMessage());
+            System.out.println("Incident rejected: " + e.getMessage());
             return null;
         }
     }
 
-    private static void search(IncidentManager manager, String incidentId) {
+    private static void assign(RescueCoordinator coordinator, String incidentId, String teamId) {
         try {
-            List<RescueTeam> found = manager.searchAvailableTeams(incidentId);
-            System.out.println(incidentId + " -> " + (found.isEmpty() ? "no suitable team" : found));
+            coordinator.assignTeam(incidentId, teamId);
+            System.out.println("Assigned " + teamId + " to " + incidentId);
         } catch (RescueSystemException e) {
-            System.out.println("Search failed: " + e.getMessage());
+            System.out.println("Cannot assign " + teamId + " to " + incidentId + ": " + e.getMessage());
+        }
+    }
+
+    private static void update(IncidentManager manager, String incidentId, IncidentStatus status) {
+        try {
+            manager.updateIncidentStatus(incidentId, status);
+            System.out.println(incidentId + " is now " + status);
+        } catch (RescueSystemException e) {
+            System.out.println("Cannot update " + incidentId + ": " + e.getMessage());
         }
     }
 }
