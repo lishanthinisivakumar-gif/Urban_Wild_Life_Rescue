@@ -18,6 +18,7 @@ public class RescueIncident implements CsvRecord {
     private final Reporter reporter;
     private final List<Equipment> requiredEquipment;
     private RescueTeam assignedTeam;
+    private RescueCoordinator handledBy;               // association (0..1)
 
     public RescueIncident(String incidentId, Animal animal, String location,
                           boolean immediateDanger, Reporter reporter,
@@ -99,6 +100,14 @@ public class RescueIncident implements CsvRecord {
 
     public RescueTeam getAssignedTeam() {
         return assignedTeam;
+    }
+
+    public RescueCoordinator getHandledBy() {
+        return handledBy;
+    }
+
+    public void setHandledBy(RescueCoordinator coordinator) {
+        this.handledBy = coordinator;
     }
 
     @Override
