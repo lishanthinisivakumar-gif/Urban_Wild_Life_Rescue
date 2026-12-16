@@ -5,4 +5,6 @@ bin/
 *.iml
 .vscode/
 .DS_Store
-Thumbs.db
+Thumbs.dbout-test/
+*.tmp
+data/report.txt

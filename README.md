@@ -15,3 +15,12 @@ mkdir out
 javac -d out $(find src -name "*.java")
 java -cp out wildliferescue.Main
 ```
+## Tests
+```
+mkdir -p out-test
+javac -d out-test -cp junit-platform-console-standalone.jar $(find src test -name "*.java")
+java -jar junit-platform-console-standalone.jar -cp out-test --scan-classpath
+
+```
+Manual test cases: `docs/TESTING.md`.
+````
