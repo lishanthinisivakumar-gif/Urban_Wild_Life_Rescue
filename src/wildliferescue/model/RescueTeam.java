@@ -70,8 +70,15 @@ public class RescueTeam implements CsvRecord {
 
     @Override
     public String toCsvLine() {
-        // Day 4: file handling
-        throw new UnsupportedOperationException("Implemented on Day 4");
+        return String.join(",", CsvRecord.clean(teamId), CsvRecord.joinList(members),
+                CsvRecord.joinList(animalCategories.stream().map(Enum::name).toList()),
+                CsvRecord.joinList(rescueSkills),
+                CsvRecord.joinList(equipment.stream().map(Equipment::getName).toList()),
+                status.name(), String.valueOf(maxSimultaneousIncidents));
+    }
+
+    public boolean hasSkill(String skill) {
+        return rescueSkills.stream().anyMatch(s -> s.equalsIgnoreCase(skill));
     }
 
     public String getTeamId() {
@@ -116,3 +123,4 @@ public class RescueTeam implements CsvRecord {
                 + " | workload " + currentWorkload + "/" + maxSimultaneousIncidents;
     }
 }
+

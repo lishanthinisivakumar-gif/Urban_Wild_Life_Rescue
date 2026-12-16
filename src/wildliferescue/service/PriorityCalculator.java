@@ -72,7 +72,7 @@ public class PriorityCalculator {
     private int locationRiskPoints(String location) {
         String text = location.toLowerCase();
         for (String word : RISKY_LOCATION_WORDS) {
-            if (text.contains(word)) {
+            if (text.matches("(?s).*\\b" + word + "\\b.*")) {
                 return LOCATION_RISK_POINTS;
             }
         }

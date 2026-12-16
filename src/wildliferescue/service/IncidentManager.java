@@ -86,7 +86,7 @@ public class IncidentManager {
     }
 
     /** @return the incident, or null if there is no incident with that ID */
-    public RescueIncident findIncidentById(String incidentId) {
+    public synchronized RescueIncident findIncidentById(String incidentId) {
         for (RescueIncident incident : incidents) {
             if (incident.getIncidentId().equalsIgnoreCase(incidentId)) {
                 return incident;
@@ -96,10 +96,10 @@ public class IncidentManager {
     }
 
     public List<RescueIncident> getIncidents() {
-        return Collections.unmodifiableList(incidents);
+        return List.copyOf(incidents);
     }
 
-    public List<RescueIncident> getIncidentsByPriority() {
+    public synchronized List<RescueIncident> getIncidentsByPriority() {
         List<RescueIncident> sorted = new ArrayList<>(incidents);
         sorted.sort(Comparator
                 .comparing(RescueIncident::getPriorityLevel,
@@ -162,6 +162,9 @@ public class IncidentManager {
         if (incident == null) {
             throw new IncidentNotFoundException("No incident with ID " + incidentId);
         }
+        if (incident.getAssignedTeam() != null) {
+            throw new InvalidIncidentException("Incident " + incidentId + " already has a team.");
+        }
         List<RescueTeam> suitable = teamMatcher.findSuitableTeams(incident, teams);
         if (suitable.isEmpty()) {
             markPending(incident);
@@ -195,6 +198,9 @@ public class IncidentManager {
         if (!team.isAvailable()) {
             throw new TeamUnavailableException("Team " + teamId + " is not available.");
         }
+        if (incident.getStatus() == IncidentStatus.COMPLETED) {
+            throw new InvalidIncidentException("Incident " + incidentId + " is already completed.");
+        }
         AnimalType type = incident.getAnimal().getAnimalType();
         if (!team.canHandle(type)) {
             throw new InvalidTeamException("Team " + teamId + " cannot handle " + type + ".");
@@ -203,6 +209,11 @@ public class IncidentManager {
             if (!team.hasEquipment(needed)) {
                 throw new MissingEquipmentException(
                         "Team " + teamId + " does not have required equipment: " + needed.getName());
+            }
+        }
+        for (String skill : incident.getRequiredSkills()) {
+            if (!team.hasSkill(skill)) {
+                throw new InvalidTeamException("Team " + teamId + " does not have required skill: " + skill);
             }
         }
         incident.assignTeam(team);
@@ -221,16 +232,52 @@ public class IncidentManager {
         if (newStatus == null) {
             throw new InvalidIncidentException("A new status is required.");
         }
+        IncidentStatus current = incident.getStatus();
         RescueTeam team = incident.getAssignedTeam();
+        boolean allowed = team == null
+                ? newStatus == IncidentStatus.PENDING_ASSIGNMENT && current != IncidentStatus.COMPLETED
+                : (current == IncidentStatus.ASSIGNED && newStatus == IncidentStatus.IN_PROGRESS)
+                  || (current == IncidentStatus.IN_PROGRESS && newStatus == IncidentStatus.COMPLETED);
+        if (team != null && !allowed) {
+            throw new InvalidIncidentException("Cannot change status from " + current + " to " + newStatus);
+        }
         if (team == null) {
             if (newStatus == IncidentStatus.IN_PROGRESS || newStatus == IncidentStatus.COMPLETED) {
                 throw new InvalidIncidentException(
                         "Incident " + incidentId + " has no assigned team yet.");
             }
+            if (!allowed) {
+                throw new InvalidIncidentException("Cannot change status from " + current + " to " + newStatus);
+            }
             incident.updateStatus(newStatus);
         } else {
             team.updateStatus(incident, newStatus);
         }
+    }
+
+    /** Adds a saved incident, restoring its team, workload and status. */
+    public synchronized void restoreIncident(RescueIncident incident, String teamId,
+            IncidentStatus status) throws RescueSystemException {
+        validateIncident(incident);
+        RescueTeam team = null;
+        if (teamId != null && !teamId.isBlank()) {
+            team = findTeamById(teamId);
+            if (team == null) {
+                throw new InvalidTeamException("No team with ID " + teamId);
+            }
+        }
+        priorityCalculator.assignPriority(incident);
+        if (team != null) {
+            incident.assignTeam(team);
+            if (status != IncidentStatus.COMPLETED) {
+                team.increaseWorkload();
+                if (!team.hasCapacity()) {
+                    team.setStatus(TeamStatus.ASSIGNED);
+                }
+            }
+        }
+        incident.updateStatus(status);
+        incidents.add(incident);
     }
 
     public List<RescueIncident> getPendingIncidents() {

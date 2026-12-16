@@ -9,7 +9,8 @@ public class RescueIncident implements CsvRecord {
     private String incidentId;
     private final String location;
     private final boolean immediateDanger;
-    private final LocalDateTime reportedTime;
+    private LocalDateTime reportedTime;
+    private final List<String> requiredSkills = new ArrayList<>();
     private int priorityScore;
     private PriorityLevel priorityLevel;
     private IncidentStatus status;
@@ -54,8 +55,29 @@ public class RescueIncident implements CsvRecord {
 
     @Override
     public String toCsvLine() {
-        // Day 4: file handling
-        throw new UnsupportedOperationException("Implemented on Day 4");
+        boolean staff = reporter instanceof StaffReporter;
+        return String.join(",", incidentId, animal.getAnimalType().name(), animal.getCondition().name(),
+                String.valueOf(animal.getNumberOfAnimals()), CsvRecord.clean(location),
+                immediateDanger ? "Yes" : "No", reporter.getReporterType(),
+                CsvRecord.clean(reporter.getName()), CsvRecord.clean(reporter.getContactNumber()),
+                staff ? CsvRecord.clean(((StaffReporter) reporter).getStaffId()) : "",
+                CsvRecord.joinList(requiredEquipment.stream().map(Equipment::getName).toList()),
+                CsvRecord.joinList(requiredSkills), status.name(),
+                assignedTeam == null ? "" : assignedTeam.getTeamId(), reportedTime.toString());
+    }
+
+    public List<String> getRequiredSkills() {
+        return Collections.unmodifiableList(requiredSkills);
+    }
+
+    public void addRequiredSkill(String skill) {
+        if (skill != null && !skill.isBlank()) {
+            requiredSkills.add(skill.trim());
+        }
+    }
+
+    public void setReportedTime(LocalDateTime time) {
+        this.reportedTime = time;
     }
 
     public String getIncidentId() {
@@ -115,3 +137,4 @@ public class RescueIncident implements CsvRecord {
         return incidentId + " | " + animal + " | " + location + " | " + status;
     }
 }
+

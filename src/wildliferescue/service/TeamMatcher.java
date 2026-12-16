@@ -32,7 +32,7 @@ public class TeamMatcher {
                 return false;
             }
         }
-        return true;
+        return incident.getRequiredSkills().stream().allMatch(team::hasSkill);
     }
 
     public List<RescueTeam> rankTeams(List<RescueTeam> candidates) {
